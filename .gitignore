@@ -1,0 +1,13 @@
+/bin/
+/obj/
+/.vs/
+/native/vs2019/x64/
+/native/vs2019/voidImageViewer/
+*.user
+*.aps
+*.ini
+/build-viewfy.log
+/publish/
+/outputs/
+*.window
+**/PaxHeaders.*/

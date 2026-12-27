@@ -1,0 +1,113 @@
+<Window x:Class="Viewfy.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Viewfy">
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" AllowDrop="True" DragOver="Over" Drop="Dropped">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="TitleStrip" Height="26" Padding="8,0,138,0" ColumnSpacing="6" Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Image Source="ms-appx:///Assets/Viewfy.png" Width="16" Height="16"/>
+            <TextBlock x:Name="Caption" Grid.Column="1" VerticalAlignment="Center" FontSize="13" Text="Viewfy" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+        <Grid x:Name="TopBar" Grid.Row="1" Height="24">
+            <MenuBar x:Name="Commands" MinHeight="0" Height="24" Padding="0" VerticalAlignment="Center" Loaded="ArrangeMenu">
+                <MenuBar.Resources>
+                    <Style TargetType="MenuBarItem">
+                        <Setter Property="Margin" Value="0"/>
+                        <Setter Property="MinWidth" Value="0"/>
+                        <Setter Property="MinHeight" Value="0"/>
+                        <Setter Property="Height" Value="24"/>
+                    </Style>
+                </MenuBar.Resources>
+                <MenuBarItem Title="파일">
+                    <MenuFlyoutItem Text="이미지 열기" Click="Open"/>
+                    <MenuFlyoutItem Text="폴더 열기" Click="Folder"/>
+                    <MenuFlyoutSeparator/>
+                    <MenuFlyoutItem Text="파일 위치 열기" Tag="1009" Click="Command"/>
+                    <MenuFlyoutItem Text="속성" Tag="1010" Click="Command"/>
+                    <MenuFlyoutSeparator/>
+                    <MenuFlyoutItem Text="Viewfy 정보" Click="About"/>
+                    <MenuFlyoutItem Text="종료" Click="Quit"/>
+                </MenuBarItem>
+                <MenuBarItem Title="편집">
+                    <MenuFlyoutItem Text="이미지 복사" Tag="1132" Click="Command"/>
+                    <MenuFlyoutItem Text="파일 이름 복사" Tag="1131" Click="Command"/>
+                    <MenuFlyoutItem Text="왼쪽으로 회전" Tag="1128" Click="Command"/>
+                    <MenuFlyoutItem Text="오른쪽으로 회전" Tag="1127" Click="Command"/>
+                </MenuBarItem>
+                <MenuBarItem Title="보기">
+                    <MenuFlyoutSubItem Text="창 크기">
+                        <ToggleMenuFlyoutItem x:Name="AutoFit" Text="자동 맞춤" KeyboardAcceleratorTextOverride="Alt+4" Click="ToggleFit"/>
+                        <MenuFlyoutSeparator/>
+                        <MenuFlyoutItem Text="50%" Tag="1030" Click="Scale"/>
+                        <MenuFlyoutItem Text="100%" Tag="1031" Click="Scale"/>
+                        <MenuFlyoutItem Text="200%" Tag="1032" Click="Scale"/>
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutItem Text="창에 맞춤" Tag="1023" Click="Command"/>
+                    <MenuFlyoutItem Text="실제 크기" Tag="1022" Click="Command"/>
+                    <MenuFlyoutItem Text="전체 화면" Click="Fullscreen"/>
+                    <MenuFlyoutSeparator/>
+                    <ToggleMenuFlyoutItem x:Name="ShellMenu" Text="탐색기에 Viewfy로 보기 추가" Click="Register"/>
+                    <ToggleMenuFlyoutItem x:Name="Smooth" Text="부드러운 확대·축소" Click="ToggleSmooth"/>
+                    <MenuFlyoutItem Text="옵션" Click="Options"/>
+                </MenuBarItem>
+                <MenuBarItem Title="이동">
+                    <MenuFlyoutItem Text="처음" Tag="1093" Click="Command"/>
+                    <MenuFlyoutItem Text="마지막" Tag="1094" Click="Command"/>
+                    <MenuFlyoutSubItem x:Name="SortChoices" Text="정렬">
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="탐색기 순서" Tag="1136" Click="Command"/>
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="이름" Tag="1095" Click="Command"/>
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="크기" Tag="1096" Click="Command"/>
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="수정일" Tag="1097" Click="Command"/>
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutItem Text="슬라이드 쇼" Tag="1025" Click="Command"/>
+                </MenuBarItem>
+            </MenuBar>
+        </Grid>
+        <Grid x:Name="CanvasHost" Grid.Row="2" Background="Transparent" PointerPressed="MoveEmptyWindow" SizeChanged="LayoutChanged">
+            <StackPanel x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                <Image Source="ms-appx:///Assets/Viewfy.png" Width="48" Height="48"/>
+
+                <TextBlock FontSize="13" Text="이미지나 폴더를 여기에 놓으세요" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <StackPanel x:Name="OpenButtons" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                    <Button Content="이미지 열기" Style="{StaticResource AccentButtonStyle}" FontSize="13" Click="Open"/>
+                    <Button Content="폴더 열기" FontSize="13" Click="Folder"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+        <Grid x:Name="BottomBar" Height="21" Grid.Row="3" Padding="7,0" ColumnSpacing="10"
+              BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Status" TextLineBounds="Tight" FontFamily="Malgun Gothic" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            <TextBlock x:Name="Dimensions" TextLineBounds="Tight" Grid.Column="1" FontSize="12" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FileSize" TextLineBounds="Tight" Grid.Column="2" FontSize="12" VerticalAlignment="Center"/>
+        </Grid>
+        <ContentDialog x:Name="AboutDialog" Title="Viewfy 정보" CloseButtonText="닫기" DefaultButton="Close">
+            <StackPanel Spacing="14" MinWidth="230">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Image Source="ms-appx:///Assets/Viewfy.png" Width="48" Height="48"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Viewfy" FontSize="19" FontWeight="SemiBold"/>
+                        <TextBlock Text="이미지 뷰어" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+                <Grid ColumnSpacing="22" RowSpacing="6">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="현재 버전" FontSize="13"/>
+                    <TextBlock Grid.Column="1" FontSize="13" x:Name="InstalledVersion"/>
+                    <TextBlock Grid.Row="1" Text="최신 버전" FontSize="13"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="13" x:Name="LatestVersion" Text="확인 전" TextWrapping="Wrap"/>
+                </Grid>
+                <Button x:Name="CheckButton" Content="업데이트 확인" Click="CheckUpdates" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="UpdateStatus" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
+            </StackPanel>
+        </ContentDialog>
+    </Grid>
+</Window>
