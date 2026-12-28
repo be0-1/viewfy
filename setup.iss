@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=Viewfy.ImageViewer.x64
 AppName=Viewfy
-AppVersion=1.0.0.18
-VersionInfoVersion=1.0.0.18
+AppVersion=1.0.0.22
+VersionInfoVersion=1.0.0.22
 DefaultDirName={localappdata}\Programs\Viewfy
 DefaultGroupName=Viewfy
 PrivilegesRequired=lowest
@@ -11,7 +11,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\Viewfy.exe
 SetupIconFile=publish\Assets\Viewfy.ico
-OutputBaseFilename=Viewfy-1.0.0.18-Setup-x64
+OutputBaseFilename=Viewfy-1.0.0.22-Setup-x64
 OutputDir=outputs
 Compression=lzma2/max
 SolidCompression=yes
@@ -47,7 +47,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Source: "publish\Viewfy.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "publish\Viewfy.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "publish\Viewfy.Native.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "publish\ViewfyMenu.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "publish\ViewfyMenu.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: MenuNeedsCopy
 Source: "publish\Viewfy.pri"; DestDir: "{app}"; Flags: ignoreversion
 Source: "publish\Viewfy.deps.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "publish\Viewfy.runtimeconfig.json"; DestDir: "{app}"; Flags: ignoreversion
@@ -68,6 +68,8 @@ Source: "native\LICENSE"; DestDir: "{app}\Licenses"; DestName: "voidImageViewer.
 Source: "native\libwebp\COPYING"; DestDir: "{app}\Licenses"; DestName: "libwebp.txt"; Flags: ignoreversion
 Source: "native\libwebp\PATENTS"; DestDir: "{app}\Licenses"; DestName: "libwebp-patents.txt"; Flags: ignoreversion
 Source: "runtime-17.sha256"; Flags: dontcopy
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\Applications\Viewfy.Native.exe"; ValueType: string; ValueName: "NoOpenWith"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 [Icons]
 Name: "{autoprograms}\Viewfy"; Filename: "{app}\Viewfy.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Viewfy"; Filename: "{app}\Viewfy.exe"; WorkingDir: "{app}"; Tasks: desktopicon
@@ -237,9 +239,75 @@ begin
   end;
 end;
 
+{ Explorer can hold the existing DLL open while an association update runs. }
+function MenuNeedsCopy: Boolean;
+var
+  FileName: String;
+begin
+  Result := True;
+  FileName := ExpandConstant('{app}\ViewfyMenu.dll');
+  if FileExists(FileName) then
+    Result := CompareText(GetSHA256OfFile(FileName), '{#GetSHA256OfFile(SourcePath + "publish\ViewfyMenu.dll")}') <> 0;
+end;
+
+procedure UpgradeImageHandler(const Ext: String);
+var
+  ImageClass, History, AppExe, Engine, Value, Recent, Letter, Host, Removed: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  AppExe := ExpandConstant('{app}\Viewfy.exe');
+  Engine := ExpandConstant('{app}\Viewfy.Native.exe');
+  ImageClass := 'Software\Classes\Viewfy.' + Ext;
+  { Only redirect commands installed by this copy. Leave UserChoice and extension defaults alone. }
+  if RegQueryStringValue(HKCU, ImageClass + '\shell\open\command', '', Value) and
+     (CompareText(Value, '"' + Engine + '" "%1"') = 0) then
+    RegWriteStringValue(HKCU, ImageClass + '\shell\open\command', '', '"' + AppExe + '" "%1"');
+  if RegQueryStringValue(HKCU, ImageClass + '\DefaultIcon', '', Value) and
+     (CompareText(Value, Engine + ',0') = 0) then
+    RegWriteStringValue(HKCU, ImageClass + '\DefaultIcon', '', AppExe + ',0');
+
+  History := 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.' + Ext + '\OpenWithList';
+  if not RegGetValueNames(HKCU, History, Names) then exit;
+  Host := '';
+  for I := 0 to GetArrayLength(Names)-1 do
+    if (Length(Names[I]) = 1) and RegQueryStringValue(HKCU, History, Names[I], Value) and
+       (CompareText(Value, 'Viewfy.exe') = 0) then Host := Names[I];
+
+  for I := 0 to GetArrayLength(Names)-1 do begin
+    Letter := Names[I];
+    if (Length(Letter) <> 1) or not RegQueryStringValue(HKCU, History, Letter, Value) or
+       (CompareText(Value, 'Viewfy.Native.exe') <> 0) then continue;
+    if Host = '' then begin
+      if RegWriteStringValue(HKCU, History, Letter, 'Viewfy.exe') then Host := Letter;
+    end else begin
+      if RegQueryStringValue(HKCU, History, 'MRUList', Recent) then begin
+        Removed := Recent;
+        StringChangeEx(Removed, Letter, '', True);
+        if (Pos(Host, Removed) = 0) and (Pos(Letter, Recent) > 0) then begin
+          Removed := Recent;
+          StringChangeEx(Removed, Letter, Host, True);
+        end;
+        if (Removed <> Recent) and not RegWriteStringValue(HKCU, History, 'MRUList', Removed) then continue;
+      end;
+      RegDeleteValue(HKCU, History, Letter);
+    end;
+  end;
+end;
+
+procedure UpgradeImageHandlers;
+var
+  Exts: TArrayOfString;
+  I: Integer;
+begin
+  Exts := StringSplit('bmp,gif,ico,jpeg,jpg,png,tif,tiff,webp', [','], stExcludeEmpty);
+  for I := 0 to GetArrayLength(Exts)-1 do UpgradeImageHandler(Exts[I]);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then begin
+    UpgradeImageHandlers;
     RemoveBundledRuntime;
     if WizardIsTaskSelected('menu') then begin
       if not RegWriteStringValue(HKCU, Server, '', ExpandConstant('{app}\ViewfyMenu.dll')) or

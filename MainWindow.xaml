@@ -57,7 +57,8 @@
                     <MenuFlyoutItem Text="처음" Tag="1093" Click="Command"/>
                     <MenuFlyoutItem Text="마지막" Tag="1094" Click="Command"/>
                     <MenuFlyoutSubItem x:Name="SortChoices" Text="정렬">
-                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="탐색기 순서" Tag="1136" Click="Command"/>
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="탐색기 설정" Tag="1136" Click="Command"/>
+                        <RadioMenuFlyoutItem GroupName="ViewfySort" Text="탐색기 설정 (역순)" Tag="1137" Click="Command"/>
                         <RadioMenuFlyoutItem GroupName="ViewfySort" Text="이름" Tag="1095" Click="Command"/>
                         <RadioMenuFlyoutItem GroupName="ViewfySort" Text="크기" Tag="1096" Click="Command"/>
                         <RadioMenuFlyoutItem GroupName="ViewfySort" Text="수정일" Tag="1097" Click="Command"/>

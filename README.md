@@ -2,13 +2,13 @@
 
 Windows에서 사진과 애니메이션을 열고, 같은 폴더의 이미지를 앞뒤로 넘겨 볼 수 있는 이미지 뷰어입니다. 탐색기에서 이미지 파일을 우클릭하면 미리보기를 확인하고 Viewfy로 바로 열 수 있습니다.
 
-**[Windows x64 설치 파일 다운로드](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.18/Viewfy-1.0.0.18-Setup-x64.exe)** · [릴리스 노트](https://github.com/be0-1/Viewfy/releases/latest)
+**[Windows x64 설치 파일 다운로드](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.22/Viewfy-1.0.0.22-Setup-x64.exe)** · [릴리스 노트](https://github.com/be0-1/Viewfy/releases/latest)
 
 ![Viewfy에서 Lake.png를 연 화면. 하단에 파일 경로와 이미지 크기, 용량이 표시됩니다.](docs/images/viewfy.jpg)
 
 ## 설치
 
-[Windows x64용 설치 파일](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.18/Viewfy-1.0.0.18-Setup-x64.exe)을 실행합니다. Viewfy는 PC에 설치된 **.NET Runtime 10 x64**와 **Windows App Runtime 1.8 x64**를 공유합니다. 둘 다 있으면 추가 다운로드가 없습니다. 빠진 구성 요소가 있을 때만 설치 마법사에서 목록을 확인하고 Microsoft에서 받을 수 있습니다. 처음 설치할 때는 인터넷 연결이나 관리자 승인이 필요할 수 있습니다.
+[Windows x64용 설치 파일](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.22/Viewfy-1.0.0.22-Setup-x64.exe)을 실행합니다. Viewfy는 PC에 설치된 **.NET Runtime 10 x64**와 **Windows App Runtime 1.8 x64**를 공유합니다. 둘 다 있으면 추가 다운로드가 없습니다. 빠진 구성 요소가 있을 때만 설치 마법사에서 목록을 확인하고 Microsoft에서 받을 수 있습니다. 처음 설치할 때는 인터넷 연결이나 관리자 승인이 필요할 수 있습니다.
 
 - 이미 두 런타임이 있다면 Viewfy 설치 파일만 받으면 됩니다. 앱 실행 파일과 라이브러리 등 19개 파일, 라이선스 문서 4개가 포함됩니다.
 - 오프라인 PC에는 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)과 [Windows App Runtime 1.8](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-18)의 x64 버전을 먼저 설치하세요. Windows App Runtime 1.8.12 이상(1.8 계열)이 필요합니다.
@@ -17,6 +17,10 @@ Windows에서 사진과 애니메이션을 열고, 같은 폴더의 이미지를
 
 ## 사용법
 
+- **마우스 드래그** — 기본값은 ‘이미지 또는 창 이동’입니다. 사진이 창에 들어오면 창을, 확대해서 넘치면 사진을 움직입니다. 보기 → 옵션 → 조작 → 왼쪽 클릭에서 변경할 수 있습니다.
+
+- **이미지 정보** — Tab으로 파일 이름, 폴더 내 순서, 크기, 수정 시각, 해상도와 형식을 표시하거나 숨깁니다. 보기 → 옵션 → 조작 → 파일 | 속성에서 단축키를 변경할 수 있습니다. 파일 메뉴의 속성은 Windows 파일 속성 창을 엽니다.
+- **탐색기 정렬** — 이동 → 정렬 → 탐색기 설정 (역순)을 선택하면 탐색기에 보이는 이미지 순서를 거꾸로 따라갑니다.
 - **이미지 열기** — 파일이나 폴더를 빈 창에 끌어다 놓거나 파일 메뉴에서 엽니다.
 - **창 크기** — 보기 → 창 크기 → 자동 맞춤(`Alt+4`)으로 큰 사진을 화면에 맞춥니다. 다음 실행 때는 마지막 일반 창의 위치와 크기를 복원합니다.
 - **전체 화면** — 이미지를 더블클릭합니다. 전체 화면에서 이미지를 드래그하거나 `Esc`를 누르면 원래 창으로 돌아갑니다.

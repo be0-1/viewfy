@@ -630,6 +630,9 @@ static int _viv_playlist_shuffle_allocated = 0;
 static LARGE_INTEGER _viv_playlist_id = {0};
 static HWND _viv_hwnd = 0;
 static HWND viewfy_host;
+static void viewfy_update_info(void);
+static void viewfy_paint_info(HDC dc,int wide,int high);
+static int viewfy_show_info; // Session toggle, independent of the File menu.
 static void viewfy_notify_size(void);
 static int viewfy_fit;
 enum { VIEWFY_IDLE, VIEWFY_MOVING, VIEWFY_WAIT_DRAG, VIEWFY_RESTORING };
@@ -967,7 +970,8 @@ static _viv_command_t _viv_commands[] =
 	{"\355\201\254\352\270\260",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_SIZE,"&Size"},
 	{"\354\210\230\354\240\225\354\235\274",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_DATE_MODIFIED,"Date &Modified"},
 	{"\353\247\214\353\223\240 \353\202\240\354\247\234",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_DATE_CREATED,"Date &Created"},
-	{"\355\203\220\354\203\211\352\270\260 \354\210\234\354\204\234",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_FOLDER_VIEW,"Folder &View"},
+	{"\355\203\220\354\203\211\352\270\260 \354\204\244\354\240\225",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_FOLDER_VIEW,"Folder &View"},
+	{"\355\203\220\354\203\211\352\270\260 \354\204\244\354\240\225 (\354\227\255\354\210\234)",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE,"Folder View &Reverse"},
 	{0,MF_SEPARATOR,_VIV_MENU_NAVIGATE_SORT,0},
 	{"\354\230\244\353\246\204\354\260\250\354\210\234",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_ASCENDING,"&Ascending"},
 	{"\353\202\264\353\246\274\354\260\250\354\210\234",MF_STRING|MFT_RADIOCHECK,_VIV_MENU_NAVIGATE_SORT,VIV_ID_NAV_SORT_DESCENDING,"&Descending"},
@@ -989,6 +993,7 @@ static _viv_command_t _viv_commands[] =
 
 _viv_default_key_t _viv_default_keys[] =
 {
+	{VIV_ID_FILE_PROPERTIES,VK_TAB},
 	{VIV_ID_FILE_OPEN_FILE,CONFIG_KEYFLAG_CTRL | 'O'},
 	{VIV_ID_FILE_OPEN_FOLDER,CONFIG_KEYFLAG_CTRL | 'B'},
 	{VIV_ID_FILE_OPEN_EVERYTHING_SEARCH,CONFIG_KEYFLAG_CTRL | 'E'},
@@ -1116,6 +1121,7 @@ WORD _viv_context_menu_items[] =
 	VIV_ID_NAV_SORT_DATE_MODIFIED,
 	VIV_ID_NAV_SORT_DATE_CREATED,
 	VIV_ID_NAV_SORT_FOLDER_VIEW,
+	VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE,
 	0,
 	VIV_ID_NAV_SORT_ASCENDING,
 	VIV_ID_NAV_SORT_DESCENDING,
@@ -1779,11 +1785,27 @@ static UINT viewfy_dpi(HWND hwnd)
     return dpi;
 }
 
+static int viewfy_folder_sort(int sort)
+{
+    return sort == CONFIG_NAV_SORT_FOLDER_VIEW || sort == CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE;
+}
+
+static int viewfy_sort_command(int sort)
+{
+    if (sort == CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE) return VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE;
+    if (sort == CONFIG_NAV_SORT_FOLDER_VIEW) return VIV_ID_NAV_SORT_FOLDER_VIEW;
+    return VIV_ID_NAV_SORT_NAME + sort;
+}
+
 static void viewfy_sync(void)
 {
+    if (viewfy_show_info && _viv_frame_count)
+    {
+        viewfy_update_info();
+        InvalidateRect(_viv_hwnd,NULL,FALSE);
+    }
     if (!viewfy_host) return;
-    SetPropW(_viv_hwnd,L"Viewfy.Sort",(HANDLE)(INT_PTR)(config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW ?
-        VIV_ID_NAV_SORT_FOLDER_VIEW : VIV_ID_NAV_SORT_NAME + config_nav_sort));
+    SetPropW(_viv_hwnd,L"Viewfy.Sort",(HANDLE)(INT_PTR)(viewfy_sort_command(config_nav_sort)));
     SetPropW(_viv_hwnd,L"Viewfy.Smooth",(HANDLE)(INT_PTR)(config_mag_filter && config_shrink_blit_mode));
     PostMessage(viewfy_host,VIEWFY_EVENT,2,(LPARAM)_viv_hwnd);
 }
@@ -1881,8 +1903,10 @@ static void _viv_command_with_is_key_repeat(int command_id,int is_key_repeat)
 			break;
 		
 		case VIV_ID_NAV_SORT_FOLDER_VIEW:
+		case VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE:
 			_viv_folder_view_invalidate();
-			config_nav_sort = CONFIG_NAV_SORT_FOLDER_VIEW;
+			config_nav_sort = command_id == VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE ?
+                CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE : CONFIG_NAV_SORT_FOLDER_VIEW;
             viewfy_sync();
 			_viv_clear_loading_preload();
 			_viv_clear_preload();
@@ -1940,8 +1964,9 @@ static void _viv_command_with_is_key_repeat(int command_id,int is_key_repeat)
             break;
 		
 		case VIV_ID_NAV_SORT_ASCENDING:
-			if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW) break;
+			if (viewfy_folder_sort(config_nav_sort)) break;
 			config_nav_sort_ascending = 1;
+            viewfy_sync();
 			
 			// clear preload and last
 			_viv_clear_loading_preload();
@@ -1951,8 +1976,9 @@ static void _viv_command_with_is_key_repeat(int command_id,int is_key_repeat)
 			break;
 			
 		case VIV_ID_NAV_SORT_DESCENDING:
-			if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW) break;
+			if (viewfy_folder_sort(config_nav_sort)) break;
 			config_nav_sort_ascending = 0;
+            viewfy_sync();
 			
 			// clear preload and last
 			_viv_clear_loading_preload();
@@ -2738,7 +2764,7 @@ static LRESULT CALLBACK _viv_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam
 	switch (msg) 
 	{	
 		case VIEWFY_FOCUS:
-            if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW) _viv_folder_view_invalidate();
+            if (viewfy_folder_sort(config_nav_sort)) _viv_folder_view_invalidate();
             SetFocus(hwnd);
             return 0;
 
@@ -2750,9 +2776,8 @@ static LRESULT CALLBACK _viv_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam
             return 0;
 
         case VIEWFY_SORT:
-            if (wParam <= CONFIG_NAV_SORT_FOLDER_VIEW && config_nav_sort != (int)wParam)
-                _viv_command(wParam == CONFIG_NAV_SORT_FOLDER_VIEW ? VIV_ID_NAV_SORT_FOLDER_VIEW :
-                    VIV_ID_NAV_SORT_NAME + (int)wParam);
+            if (wParam <= CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE && config_nav_sort != (int)wParam)
+                _viv_command(viewfy_sort_command((int)wParam));
             viewfy_sync();
             return 0;
 
@@ -3835,11 +3860,11 @@ debug_printf("NEXT AFTER LOAD %S\n",fd->cFileName);
 			
 		case WM_ACTIVATEAPP:
 			// A different application may have changed the Explorer sort.
-			if (wParam && config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW) _viv_folder_view_invalidate();
+			if (wParam && viewfy_folder_sort(config_nav_sort)) _viv_folder_view_invalidate();
 			break;
 
 		case WM_ACTIVATE:
-            if (viewfy_host && wParam && config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW)
+            if (viewfy_host && wParam && viewfy_folder_sort(config_nav_sort))
                 _viv_folder_view_invalidate();
 			
 			if (wParam == WA_INACTIVE)
@@ -4746,6 +4771,7 @@ debug_printf("PAINT %d %d %d\n",_viv_frame_position,rw,rh);
 				DeleteObject(update_hrgn);
 				
 				viewfy_paint_arrows(ps.hdc,wide,high);
+                viewfy_paint_info(ps.hdc,wide,high);
                 EndPaint(hwnd,&ps);
 			}
 			else
@@ -6019,6 +6045,8 @@ static int _viv_fd_compare(const WIN32_FIND_DATA *a,const WIN32_FIND_DATA *b)
 	
 	switch(config_nav_sort)
 	{
+		case CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE:
+			return _viv_fd_compare_name(b,a);
 		case CONFIG_NAV_SORT_FOLDER_VIEW:
 			return _viv_fd_compare_name(a,b); // fallback: name ascending
 		case CONFIG_NAV_SORT_NAME:
@@ -6542,12 +6570,141 @@ static int _viv_folder_view_read(const wchar_t *current,_viv_folder_view_t *out)
     // No full folder scan per navigation: only build this snapshot after a
     // folder change, explicit refresh, focus switch, or changed directory.
     _viv_folder_view_invalidate();
+    // Reverse the shared snapshot once so navigation, preloading, jump list
+    // and the info counter all use the same order, including sort ties.
+    if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE)
+    {
+        int i;
+        for (i=0; i<snapshot.count/2; ++i)
+        {
+            int other = snapshot.count - 1 - i;
+            WIN32_FIND_DATA temp = snapshot.items[i];
+            snapshot.items[i] = snapshot.items[other];
+            snapshot.items[other] = temp;
+        }
+        snapshot.current = snapshot.count - 1 - snapshot.current;
+    }
     _viv_folder_view_cache=snapshot;
     _viv_folder_view_watch=watch;
     string_copy_with_bufsize(_viv_folder_view_cache_path,MAX_PATH,path);
     *out=_viv_folder_view_cache;
     return 1;
 }
+
+// Keep the folder scan out of WM_PAINT, especially for animated images.
+
+static wchar_t viewfy_info[4][512];
+static wchar_t viewfy_position[48];
+
+static void viewfy_folder_position(const WIN32_FIND_DATA *image)
+{
+    _viv_folder_view_t folder;
+    int index = 1, count = 0;
+    if (viewfy_folder_sort(config_nav_sort) && _viv_folder_view_read(image->cFileName,&folder))
+    {
+        index = folder.current + 1;
+        count = folder.count;
+    }
+    else
+    {
+        WIN32_FIND_DATA item;
+        wchar_t pattern[MAX_PATH], folder_path[MAX_PATH];
+        HANDLE search;
+        string_get_path_part(folder_path,image->cFileName);
+        if (lstrlenW(folder_path)==2 && folder_path[1]==L':') lstrcatW(folder_path,L"\\");
+        if (!PathCombineW(pattern,folder_path,L"*")) return;
+        search = FindFirstFileW(pattern,&item);
+        if (search == INVALID_HANDLE_VALUE) return;
+        do
+        {
+            if (!_viv_is_valid_filename(&item)) continue;
+            if (!PathCombineW(pattern,folder_path,item.cFileName)) continue;
+            lstrcpynW(item.cFileName,pattern,MAX_PATH);
+            ++count;
+            item.dwReserved0 = item.dwReserved1 = 0;
+            if (_viv_fd_compare(&item,image) < 0) ++index;
+        } while (FindNextFileW(search,&item));
+        FindClose(search);
+    }
+    if (index <= count) wsprintfW(viewfy_position,L" [%d/%d]",index,count);
+}
+
+static void viewfy_update_info(void)
+{
+    WIN32_FIND_DATA *image = _viv_frame_fd;
+    FILETIME local;
+    SYSTEMTIME time;
+    wchar_t size[64], format[MAX_PATH];
+    LARGE_INTEGER bytes;
+    if (!viewfy_show_info || !_viv_frame_count) return;
+    ZeroMemory(viewfy_info,sizeof(viewfy_info));
+    viewfy_position[0] = 0;
+    if (*image->cFileName)
+    {
+        viewfy_folder_position(image);
+        wsprintfW(viewfy_info[0],L"\ud30c\uc77c \uc774\ub984: %s",PathFindFileNameW(image->cFileName));
+        bytes.LowPart = image->nFileSizeLow;
+        bytes.HighPart = image->nFileSizeHigh;
+        if (StrFormatByteSizeW(bytes.QuadPart,size,ARRAYSIZE(size)))
+            wsprintfW(viewfy_info[1],L"\ud30c\uc77c \ud06c\uae30: %s",size);
+        if (FileTimeToLocalFileTime(&image->ftLastWriteTime,&local) && FileTimeToSystemTime(&local,&time))
+            wsprintfW(viewfy_info[2],L"\uc218\uc815\ud55c \ub0a0\uc9dc: %04d/%02d/%02d %02d:%02d:%02d",
+                time.wYear,time.wMonth,time.wDay,time.wHour,time.wMinute,time.wSecond);
+    }
+    lstrcpynW(format,PathFindExtensionW(image->cFileName),MAX_PATH);
+    CharUpperBuffW(format,lstrlenW(format));
+    if (format[0] && format[1])
+        wsprintfW(viewfy_info[3],L"\uc774\ubbf8\uc9c0 \uc815\ubcf4: %dx%d (%s)",_viv_image_wide,_viv_image_high,format+1);
+    else
+        wsprintfW(viewfy_info[3],L"\uc774\ubbf8\uc9c0 \uc815\ubcf4: %dx%d",_viv_image_wide,_viv_image_high);
+}
+
+static void viewfy_paint_info(HDC dc,int wide,int high)
+{
+    int dpi, pad, step, row, saved, x, y;
+    HFONT font;
+    RECT line;
+    if (!viewfy_show_info || !_viv_frame_count) return;
+    dpi = viewfy_dpi(_viv_hwnd);
+    pad = MulDiv(10,dpi,96);
+    step = MulDiv(22,dpi,96);
+    if (wide <= 2*pad || high <= pad) return;
+    saved = SaveDC(dc);
+    if (!saved) return;
+    font = CreateFontW(-MulDiv(13,dpi,96),0,0,0,FW_MEDIUM,FALSE,FALSE,FALSE,
+        DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Malgun Gothic");
+    if (font) SelectObject(dc,font);
+    SetBkMode(dc,TRANSPARENT);
+    SetRect(&line,pad,pad,wide-pad,pad+step);
+    for (row=0;row<4;++row)
+    {
+        wchar_t text[560];
+        if (!viewfy_info[row][0]) continue;
+        lstrcpyW(text,viewfy_info[row]);
+        if (!row)
+        {
+            SIZE suffix;
+            GetTextExtentPoint32W(dc,viewfy_position,lstrlenW(viewfy_position),&suffix);
+            // Reserve the counter even when a long filename is shortened.
+            PathCompactPathW(dc,text,line.right-line.left > suffix.cx ? line.right-line.left-suffix.cx : 1);
+            lstrcatW(text,viewfy_position);
+        }
+        SetTextColor(dc,RGB(0,0,0));
+        for (y=-1;y<=1;++y)
+            for (x=-1;x<=1;++x)
+            {
+                RECT edge = line;
+                OffsetRect(&edge,x,y);
+                DrawTextW(dc,text,-1,&edge,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+            }
+        SetTextColor(dc,RGB(255,255,255));
+        DrawTextW(dc,text,-1,&line,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+        OffsetRect(&line,0,step);
+    }
+    RestoreDC(dc,saved);
+    if (font) DeleteObject(font);
+}
+
 
 static int _viv_next(int prev,int reset_slideshow_timer,int is_preload,int wait_for_current_load)
 {
@@ -6727,7 +6884,7 @@ debug_printf("next %d\n",config_shuffle);
 			else
 			{
 				_viv_folder_view_t fv;
-				if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
+				if (viewfy_folder_sort(config_nav_sort) && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
 				{
 					int index = fv.current + (prev ? -1 : 1);
 					if (config_wrap_navigation)
@@ -6936,7 +7093,7 @@ static void _viv_home(int end,int is_preload)
 		else
 		{
 			_viv_folder_view_t fv;
-			if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
+			if (viewfy_folder_sort(config_nav_sort) && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
 			{
 				best_fd = fv.items[end ? fv.count - 1 : 0];
 				got_best = 1;
@@ -7163,7 +7320,18 @@ static int _viv_is_msg(MSG *msg)
 							{
 								if ((k->key & CONFIG_KEYFLAG_VK_MASK) == msg->wParam)
 								{
-									_viv_command_with_is_key_repeat(_viv_commands[key_index].command_id,(msg->lParam & 0x40000000) ? 1 : 0);
+									int command = _viv_commands[key_index].command_id;
+                                    int repeat = (msg->lParam & 0x40000000) != 0;
+                                    if (command == VIV_ID_FILE_PROPERTIES)
+                                    {
+                                        if (!repeat && _viv_frame_count)
+                                        {
+                                            viewfy_show_info = !viewfy_show_info;
+                                            viewfy_update_info();
+                                            InvalidateRect(_viv_hwnd,NULL,FALSE);
+                                        }
+                                    }
+                                    else _viv_command_with_is_key_repeat(command,repeat);
 									
 									return 1;
 								}
@@ -7985,10 +8153,11 @@ static void _viv_check_menus(HMENU hmenu)
 
 	if (viewfy_host) CheckMenuItem(hmenu,VIV_ID_VIEW_WINDOW_SIZE_AUTO_FIT,viewfy_fit ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(hmenu,VIV_ID_NAV_SORT_FOLDER_VIEW,config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
-	EnableMenuItem(hmenu,VIV_ID_NAV_SORT_ASCENDING,MF_BYCOMMAND | (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW ? MF_GRAYED : MF_ENABLED));
-	EnableMenuItem(hmenu,VIV_ID_NAV_SORT_DESCENDING,MF_BYCOMMAND | (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW ? MF_GRAYED : MF_ENABLED));
-	CheckMenuItem(hmenu,VIV_ID_NAV_SORT_ASCENDING,(config_nav_sort != CONFIG_NAV_SORT_FOLDER_VIEW && config_nav_sort_ascending) ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
-	CheckMenuItem(hmenu,VIV_ID_NAV_SORT_DESCENDING,(config_nav_sort != CONFIG_NAV_SORT_FOLDER_VIEW && !config_nav_sort_ascending) ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
+    CheckMenuItem(hmenu,VIV_ID_NAV_SORT_FOLDER_VIEW_REVERSE,config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW_REVERSE ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
+	EnableMenuItem(hmenu,VIV_ID_NAV_SORT_ASCENDING,MF_BYCOMMAND | (viewfy_folder_sort(config_nav_sort) ? MF_GRAYED : MF_ENABLED));
+	EnableMenuItem(hmenu,VIV_ID_NAV_SORT_DESCENDING,MF_BYCOMMAND | (viewfy_folder_sort(config_nav_sort) ? MF_GRAYED : MF_ENABLED));
+	CheckMenuItem(hmenu,VIV_ID_NAV_SORT_ASCENDING,(!viewfy_folder_sort(config_nav_sort) && config_nav_sort_ascending) ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
+	CheckMenuItem(hmenu,VIV_ID_NAV_SORT_DESCENDING,(!viewfy_folder_sort(config_nav_sort) && !config_nav_sort_ascending) ? (MF_CHECKED|MFT_RADIOCHECK) : (MF_UNCHECKED|MFT_RADIOCHECK));
 	
 	CheckMenuItem(hmenu,VIV_ID_VIEW_1TO1,((rw == _viv_image_wide) && (rh == _viv_image_high)) ? MF_CHECKED : MF_UNCHECKED);
 }
@@ -9558,6 +9727,14 @@ static void _viv_options(void)
 	DialogBox(os_hinstance,MAKEINTRESOURCE(IDD_OPTIONS),viewfy_host ? viewfy_host : _viv_hwnd,_viv_options_proc);
 }
 
+// Explorer must launch the WinUI host, not its private rendering child.
+static void _viv_get_association_filename(wchar_t filename[STRING_SIZE])
+{
+    wchar_t folder[STRING_SIZE];
+    string_get_exe_path(folder);
+    string_path_combine_utf8(filename,folder,(const utf8_t *)"Viewfy.exe");
+}
+
 // use the default class description, ie: TXT File
 static void _viv_install_association_by_extension(const char *association,const char *description,const char *icon_location)
 {
@@ -9596,7 +9773,7 @@ static void _viv_install_association_by_extension(const char *association,const 
 			wchar_t filename[STRING_SIZE];
 			wchar_t command[STRING_SIZE];
 
-			_viv_get_exe_filename(filename);
+			_viv_get_association_filename(filename);
 			
 			string_copy(command,filename);
 
@@ -9631,7 +9808,7 @@ static void _viv_install_association_by_extension(const char *association,const 
 		wchar_t filename[STRING_SIZE];
 		wchar_t command[STRING_SIZE];
 
-		_viv_get_exe_filename(filename);
+		_viv_get_association_filename(filename);
 		
 		string_copy_utf8(command,(const utf8_t *)"\"");
 		string_cat(command,filename);
@@ -9763,7 +9940,7 @@ static int _viv_is_association(const char *association)
 
 //debug_printf("key OK\n",key);
 
-			_viv_get_exe_filename(filename);
+			_viv_get_association_filename(filename);
 			
 			string_copy_utf8(command,(const utf8_t *)"\"");
 			string_cat(command,filename);
@@ -12617,7 +12794,7 @@ static void _viv_view_scroll(int mx,int my)
 
 	_viv_view_set(_viv_view_x - mx,_viv_view_y - my,0);
 	
-	if (config_scroll_window)
+	if (config_scroll_window && !(viewfy_show_info && _viv_frame_count))
 	{
 		// this is not working for stamimail?!?
 		// probably a RTL issue.
@@ -13687,7 +13864,7 @@ static LRESULT CALLBACK _viv_jumpto_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM
 				}
 			}
 			else
-			if (config_nav_sort == CONFIG_NAV_SORT_FOLDER_VIEW && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
+			if (viewfy_folder_sort(config_nav_sort) && _viv_folder_view_read(_viv_current_fd->cFileName,&fv))
 			{
 				int i;
 				for (i=0;i<fv.count;++i) _viv_nav_item_add(&fv.items[i]);
@@ -14964,6 +15141,7 @@ static void _viv_preload_next(void)
 
 static void viewfy_notify_size(void)
 {
+    viewfy_update_info();
     if (viewfy_host)
     {
         if (viewfy_fit)

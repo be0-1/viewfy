@@ -173,7 +173,7 @@ public sealed partial class MainWindow : Window
             button.MinHeight = button.MinWidth = 0;
             button.Height = TopBar.Height;
             button.FontSize = 13;
-            button.Padding = new Thickness(4, 0, 4, 0);
+            button.Padding = new Thickness(9, 0, 10, 0);
             button.VerticalContentAlignment = VerticalAlignment.Center;
         }
     }
@@ -583,7 +583,7 @@ public sealed partial class MainWindow : Window
         int id = int.Parse((string)((FrameworkElement)sender).Tag);
         if (sender is RadioMenuFlyoutItem)
         {
-            int sort = id == 1136 ? 5 : id - 1095;
+            int sort = id switch { 1136 => 5, 1137 => 6, _ => id - 1095 };
             if (canvas == 0)
             {
                 pendingSort = sort;

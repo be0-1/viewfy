@@ -61,7 +61,7 @@ BYTE config_prevent_sleep = 1;
 BYTE config_loop_animations_once = 1;
 BYTE config_mouse_wheel_action = 0; // 0 = zoom, 1 = next/prev, 2=prev/next
 BYTE config_ctrl_mouse_wheel_action = 0; // 0 = zoom, 1 = next/prev, 2=prev/next
-BYTE config_left_click_action = 0; // 0 = scroll, 1 = play/pause slideshow, 2 = play/pause animation, 3=zoom in, 4=next, 5=1:1 scroll, 6=move-window
+BYTE config_left_click_action = 6; // Drag the window when the image fits, otherwise pan the image.
 BYTE config_right_click_action = 0; // 0 = context menu, 1=zoom out, 2=prev, 
 BYTE config_xbutton_action = 2; // 1=zoom, 2=next
 BYTE config_windowed_background_color_r = 255;
@@ -179,8 +179,10 @@ static void _config_load_settings_by_location(const wchar_t *path,int is_root)
 
 		{
 			int i;
-			
-			for(i=0;i<viv_get_command_count();i++)
+            int properties = -1;
+            int migrate_tab = ini_get_int(ini,(const utf8_t *)"viewfy_shortcut_version",0) < 2;
+
+            for(i=0;i<viv_get_command_count();i++)
 			{
 				utf8_t key_buf[STRING_SIZE];
 				
@@ -191,6 +193,8 @@ static void _config_load_settings_by_location(const wchar_t *path,int is_root)
 					const utf8_t *p;
 					
 					key_list = ini_get_string(ini,key_buf);
+                    if (key_list && !*key_list && !utf8_compare(key_buf,(const utf8_t *)"file_properties_keys"))
+                        properties = i;
                     // Migrate only the two original defaults. Respect user-defined bindings.
                     if (!ini_get_int(ini,(const utf8_t *)"viewfy_shortcut_version",0))
                     {
@@ -231,14 +235,20 @@ static void _config_load_settings_by_location(const wchar_t *path,int is_root)
 								p++;
 							}
 						
-							viv_key_add(i,utf8_to_int(start));
+							{
+                                int key = utf8_to_int(start);
+                                if (key == VK_TAB) migrate_tab = 0;
+                                viv_key_add(i,key);
+                            }
 						}
 					}
 				}
 			}
-		}
+            // Migrate the old empty default once, without taking an assigned Tab.
+            if (migrate_tab && properties >= 0) viv_key_add(properties,VK_TAB);
+        }
 
-		ini_close(ini);
+        ini_close(ini);
 	}
 }
 
@@ -320,7 +330,7 @@ static void _config_save_settings_by_location(const wchar_t *path,int is_root)
 			_config_write_int(h,"shrink_blit_mode",config_shrink_blit_mode);
 			_config_write_int(h,"mag_filter",config_mag_filter);
             _config_write_int(h,"viewfy_filter_version",1);
-            _config_write_int(h,"viewfy_shortcut_version",1);
+            _config_write_int(h,"viewfy_shortcut_version",2);
             _config_write_int(h,"viewfy_arrows",config_viewfy_arrows);
             _config_write_int(h,"viewfy_reverse",config_viewfy_reverse);
 			_config_write_int(h,"keep_aspect_ratio",config_keep_aspect_ratio);
