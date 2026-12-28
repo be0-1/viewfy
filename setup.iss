@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=Viewfy.ImageViewer.x64
 AppName=Viewfy
-AppVersion=1.0.0.22
-VersionInfoVersion=1.0.0.22
+AppVersion=1.0.0.23
+VersionInfoVersion=1.0.0.23
 DefaultDirName={localappdata}\Programs\Viewfy
 DefaultGroupName=Viewfy
 PrivilegesRequired=lowest
@@ -11,7 +11,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\Viewfy.exe
 SetupIconFile=publish\Assets\Viewfy.ico
-OutputBaseFilename=Viewfy-1.0.0.22-Setup-x64
+OutputBaseFilename=Viewfy-1.0.0.23-Setup-x64
 OutputDir=outputs
 Compression=lzma2/max
 SolidCompression=yes

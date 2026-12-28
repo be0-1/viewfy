@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
 using System;
@@ -34,6 +35,7 @@ public sealed partial class MainWindow : Window
     const int FitMessage = EventMessage + 1;
     const int FocusMessage = EventMessage + 2;
     const int SmoothMessage = EventMessage + 3;
+    const int CanvasPressed = 6;
     const int OptionsCommand = 1029;
     bool pendingOptions, pendingSmooth, aboutVisible;
     int pendingSort = -1;
@@ -158,6 +160,17 @@ public sealed partial class MainWindow : Window
             item.Padding = new Thickness(8, 0, 8, 0);
             item.Margin = new Thickness(0);
             if (item is MenuFlyoutSubItem sub) CompactItems(sub.Items);
+        }
+    }
+
+    void DismissMenus()
+    {
+        if (closing || stopping || Commands.XamlRoot == null) return;
+        foreach (var item in Commands.Items)
+        {
+            if (FrameworkElementAutomationPeer.CreatePeerForElement(item) is MenuBarItemAutomationPeer peer &&
+                peer.ExpandCollapseState == Microsoft.UI.Xaml.Automation.ExpandCollapseState.Expanded)
+                peer.Collapse();
         }
     }
 
@@ -310,6 +323,10 @@ public sealed partial class MainWindow : Window
 
     nint Handle(nint window, uint msg, nint w, nint l, nuint id, nuint data)
     {
+        // WinUI menus can activate their own popup window within our thread.
+        const uint WM_ACTIVATEAPP = 0x001C;
+        if (msg == WM_ACTIVATEAPP && w == 0 && !closing && !stopping)
+            DispatcherQueue.TryEnqueue(DismissMenus);
         if (msg == EventMessage && !closing && !stopping)
         {
             GetWindowThreadProcessId(l, out uint pid);
@@ -418,6 +435,11 @@ public sealed partial class MainWindow : Window
                 if (fit && !restoreFirstImage) FitWindow();
                 restoreFirstImage = false;
             }
+        }
+        else if (code == CanvasPressed)
+        {
+            DismissMenus();
+            return;
         }
         else if (code == 5)
         {

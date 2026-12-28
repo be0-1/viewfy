@@ -654,6 +654,7 @@ static void viewfy_end_drag(HWND hwnd)
     viewfy_drag = VIEWFY_IDLE;
     if (GetCapture() == hwnd) ReleaseCapture();
 }
+#define VIEWFY_CANVAS_PRESSED 6
 #define VIEWFY_EVENT (WM_APP + 501)
 #define VIEWFY_FIT (WM_APP + 502)
 #define VIEWFY_FOCUS (WM_APP + 503)
@@ -2761,6 +2762,11 @@ static void _viv_exit(void)
 
 static LRESULT CALLBACK _viv_proc(HWND hwnd,UINT msg,WPARAM wParam,LPARAM lParam)
 {
+    // This child HWND receives clicks directly, outside WinUI's light-dismiss layer.
+    if (viewfy_host && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN ||
+                        msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN))
+        PostMessage(viewfy_host,VIEWFY_EVENT,VIEWFY_CANVAS_PRESSED,(LPARAM)hwnd);
+
 	switch (msg) 
 	{	
 		case VIEWFY_FOCUS:

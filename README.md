@@ -2,13 +2,13 @@
 
 Windows에서 사진과 애니메이션을 열고, 같은 폴더의 이미지를 앞뒤로 넘겨 볼 수 있는 이미지 뷰어입니다. 탐색기에서 이미지 파일을 우클릭하면 미리보기를 확인하고 Viewfy로 바로 열 수 있습니다.
 
-**[Windows x64 설치 파일 다운로드](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.22/Viewfy-1.0.0.22-Setup-x64.exe)** · [릴리스 노트](https://github.com/be0-1/Viewfy/releases/latest)
+**[Windows x64 설치 파일 다운로드](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.23/Viewfy-1.0.0.23-Setup-x64.exe)** · [릴리스 노트](https://github.com/be0-1/Viewfy/releases/latest)
 
 ![Viewfy에서 Lake.png를 연 화면. 하단에 파일 경로와 이미지 크기, 용량이 표시됩니다.](docs/images/viewfy.jpg)
 
 ## 설치
 
-[Windows x64용 설치 파일](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.22/Viewfy-1.0.0.22-Setup-x64.exe)을 실행합니다. Viewfy는 PC에 설치된 **.NET Runtime 10 x64**와 **Windows App Runtime 1.8 x64**를 공유합니다. 둘 다 있으면 추가 다운로드가 없습니다. 빠진 구성 요소가 있을 때만 설치 마법사에서 목록을 확인하고 Microsoft에서 받을 수 있습니다. 처음 설치할 때는 인터넷 연결이나 관리자 승인이 필요할 수 있습니다.
+[Windows x64용 설치 파일](https://github.com/be0-1/Viewfy/releases/download/v1.0.0.23/Viewfy-1.0.0.23-Setup-x64.exe)을 실행합니다. Viewfy는 PC에 설치된 **.NET Runtime 10 x64**와 **Windows App Runtime 1.8 x64**를 공유합니다. 둘 다 있으면 추가 다운로드가 없습니다. 빠진 구성 요소가 있을 때만 설치 마법사에서 목록을 확인하고 Microsoft에서 받을 수 있습니다. 처음 설치할 때는 인터넷 연결이나 관리자 승인이 필요할 수 있습니다.
 
 - 이미 두 런타임이 있다면 Viewfy 설치 파일만 받으면 됩니다. 앱 실행 파일과 라이브러리 등 19개 파일, 라이선스 문서 4개가 포함됩니다.
 - 오프라인 PC에는 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)과 [Windows App Runtime 1.8](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-18)의 x64 버전을 먼저 설치하세요. Windows App Runtime 1.8.12 이상(1.8 계열)이 필요합니다.
